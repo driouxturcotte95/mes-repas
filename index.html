@@ -1,0 +1,1664 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Planificateur de repas avancé</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#c4452e">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { --bg:#fbf6ee; --card:#fffdf8; --ink:#3a2a20; --muted:#7d6a57; --line:#e9dcc8; --accent:#c4452e; --herb:#4f7d3a; --soft:#f5ead9; --today:#fdf0e6; --disabled:#f3eee6; --danger:#a33; --on-accent:#fff; color-scheme:light; }
+  :root[data-theme="dark"] { --bg:#16110e; --card:#211a15; --ink:#f4ebdf; --muted:#a99a8a; --line:#3a2f27; --accent:#f07a55; --herb:#a9cb8c; --soft:#2d241d; --today:#3a2a1e; --disabled:#241d17; --danger:#f4a090; --on-accent:#1f1410; color-scheme:dark; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  .wrap { max-width:1000px; margin:0 auto; padding:0 16px 24px; }
+  nav { position:sticky; top:0; z-index:5; background:var(--bg); border-bottom:1px solid var(--line); margin:0 -16px 20px; padding:10px 16px 8px; display:flex; flex-direction:column; gap:8px; }
+  nav h1 { font-size:1.1rem; margin:0; }
+  .navtop { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  #theme { padding:5px 11px; font-size:1.05rem; line-height:1; }
+  .tabs { display:flex; gap:6px; overflow-x:auto; scrollbar-width:none; -webkit-overflow-scrolling:touch; padding:2px 0 4px; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tabs button { flex:0 0 auto; white-space:nowrap; padding:6px 12px; font-size:.9rem; }
+  h2 { font-size:1.2rem; margin:0 0 12px; }
+  h3 { font-size:1rem; margin:0 0 10px; }
+  .date { font-size:.8rem; color:var(--muted); font-weight:400; }
+  .muted { color:var(--muted); font-size:.9rem; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  button { font:inherit; border:1px solid var(--line); background:var(--card); color:var(--ink); padding:7px 12px; border-radius:8px; cursor:pointer; }
+  button:hover { border-color:var(--accent); }
+  button.primary { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  button.danger { color:var(--danger); }
+  button.active { background:var(--soft); border-color:var(--accent); font-weight:600; }
+  button.linkname { border:none; background:none; padding:0; font-weight:600; font-size:1rem; text-align:left; color:var(--ink); }
+  button.linkname:hover { color:var(--accent); }
+  input, select, textarea { font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--ink); width:100%; }
+  input[type=number] { width:100%; }
+  input[type=checkbox] { width:auto; padding:0; }
+  textarea { resize:vertical; }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--accent); }
+  input:disabled { background:var(--disabled); color:var(--muted); }
+  .row { display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end; }
+  .row > * { flex:1 1 140px; }
+  .field { margin-bottom:10px; }
+  .field > label, .lbl { display:block; font-size:.8rem; color:var(--muted); margin-bottom:4px; }
+  .weekbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:16px; }
+  .weekbar strong { flex:1; text-align:center; min-width:180px; }
+  a.ext { color:var(--accent); font-size:.85rem; }
+  .foot { margin-top:24px; text-align:center; font-size:.8rem; color:var(--muted); }
+
+  /* Recherche, résultats et étiquettes */
+  .results { display:flex; flex-direction:column; gap:4px; margin-bottom:10px; }
+  .result { text-align:left; width:100%; }
+  .result.create { color:var(--accent); }
+  .chips { list-style:none; padding:0; margin:6px 0 0; display:flex; flex-wrap:wrap; gap:6px; }
+  .chip { display:inline-flex; align-items:center; gap:6px; background:var(--soft); border:1px solid var(--line); border-radius:999px; padding:4px 6px 4px 12px; font-size:.9rem; }
+  .chip-x { border:none; background:none; padding:0 4px; font-size:.85rem; color:var(--muted); }
+  .filters { display:flex; gap:6px; flex-wrap:wrap; margin-bottom:4px; }
+  .fchip { padding:4px 10px; border-radius:999px; font-size:.85rem; }
+  .fchip.on { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .lrow { display:flex; gap:8px; align-items:center; margin-bottom:8px; }
+  .lrow input { flex:1; }
+  .lrow select { width:auto; flex:0 0 auto; }
+
+  /* Planificateur (tableau) */
+  .ptable { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+  .prow { display:grid; grid-template-columns:110px 1fr 1fr; gap:12px; padding:12px 14px; border-bottom:1px solid var(--line); align-items:start; }
+  .prow:last-child { border-bottom:none; }
+  .prow.head { background:var(--soft); font-size:.8rem; color:var(--muted); font-weight:600; padding:8px 14px; }
+  .prow.today { background:var(--today); }
+  .dayname { display:flex; flex-direction:column; padding-top:6px; }
+  .dayname strong { font-size:.95rem; }
+  .mlabel { display:none; font-size:.75rem; color:var(--accent); font-weight:600; margin-bottom:4px; }
+  .mcell select { min-width:0; }
+  .slot-row { display:flex; gap:8px; align-items:center; }
+  .slot-row select { flex:1 1 auto; min-width:0; }
+  .pport { width:70px; flex:0 0 70px; }
+  .meta { font-size:.75rem; color:var(--muted); margin-top:4px; min-height:1em; display:flex; gap:8px; flex-wrap:wrap; }
+  @media (max-width:560px) {
+    .prow { grid-template-columns:1fr; gap:6px; }
+    .prow.head { display:none; }
+    .mlabel { display:block; }
+    .dayname { padding-top:0; flex-direction:row; gap:8px; align-items:baseline; }
+  }
+  .wchoice { margin-top:14px; }
+  .wchoice select { margin-bottom:8px; }
+
+  /* Recettes */
+  .group { font-size:.78rem; color:var(--herb); font-weight:700; text-transform:uppercase; letter-spacing:.04em; margin:16px 0 4px; }
+  .group:first-child { margin-top:0; }
+  .item { display:flex; justify-content:space-between; gap:12px; align-items:center; padding:12px 0; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .item-block { border-bottom:1px solid var(--line); }
+  .item-block:last-child { border-bottom:none; }
+  .item-block .item { border-bottom:none; }
+  .item-actions { display:flex; gap:6px; flex-wrap:wrap; }
+  .detail { padding:0 0 14px; }
+  .scale { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin:6px 0 0; }
+  .scale button { padding:2px 10px; font-size:.85rem; }
+  .ck { display:inline-flex; align-items:center; gap:6px; font-size:.85rem; color:var(--muted); cursor:pointer; }
+  .secblock { margin-top:8px; }
+  .secname { font-weight:600; font-size:.9rem; }
+  .subname { font-weight:600; font-size:.85rem; color:var(--herb); margin-top:8px; }
+  .ing { margin:4px 0 0; padding-left:20px; }
+  .ing li { margin:3px 0; }
+  .instr { margin-top:12px; }
+  .steps { margin:4px 0 0; padding-left:20px; }
+  .step { margin:4px 0; cursor:pointer; }
+  .step.done { text-decoration:line-through; color:var(--muted); }
+
+  /* Formulaire de recette */
+  .fold > summary { cursor:pointer; font-weight:600; margin:6px 0 8px; }
+  .fracbar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin-bottom:8px; }
+  .fracbar button { padding:4px 8px; font-size:.85rem; }
+  .secs { display:flex; flex-direction:column; gap:12px; margin-bottom:8px; }
+  .secbox { border:1px dashed var(--line); border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:8px; }
+  .secbar { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .secbar .secnom { flex:1 1 180px; font-weight:600; }
+  .secbar button { padding:6px 10px; font-size:.85rem; }
+  .ing-box { display:flex; flex-direction:column; gap:8px; }
+  .ing-row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+  .ing-row .iq { flex:0 0 84px; width:84px; }
+  .ing-row .iu { flex:0 0 170px; width:170px; }
+  .ing-row .in { flex:1 1 160px; min-width:0; }
+  .step-row { display:flex; gap:6px; align-items:flex-start; }
+  .step-row textarea { flex:1; }
+  .mv { display:inline-flex; gap:4px; }
+  .mvb { padding:4px 8px; }
+  .irm { flex:0 0 auto; padding:7px 10px; }
+  .daypick input { margin-bottom:6px; }
+  @media (max-width:560px) {
+    .ing-row .iu { flex:1 1 140px; width:auto; }
+  }
+
+  /* Ingrédients de la semaine */
+  .tablewrap { overflow-x:auto; }
+  .itable { width:100%; border-collapse:collapse; font-size:.92rem; }
+  .itable th, .itable td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  .itable th { font-size:.8rem; color:var(--muted); font-weight:600; }
+  .itable td.num { white-space:nowrap; }
+  .itable tr.bought td { color:var(--muted); text-decoration:line-through; }
+
+  .toast { position:fixed; bottom:16px; left:50%; transform:translateX(-50%); background:var(--ink); color:var(--bg); padding:8px 14px; border-radius:8px; font-size:.85rem; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .toast.show { opacity:1; }
+  @media print { nav, .weekbar, .toast, button, .foot { display:none; } body { background:#fff; } .card, .prow { break-inside:avoid; } }
+
+  /* ---------- Finitions visuelles ---------- */
+  :root { --shadow:0 1px 2px rgba(58,42,32,.05), 0 6px 18px rgba(58,42,32,.06); --ring:color-mix(in srgb, var(--accent) 28%, transparent); --glass:color-mix(in srgb, var(--bg) 88%, transparent); --serif:ui-serif, Georgia, "Times New Roman", serif; }
+  :root[data-theme="dark"] { --shadow:0 1px 2px rgba(0,0,0,.35), 0 8px 24px rgba(0,0,0,.32); }
+  body { line-height:1.5; -webkit-font-smoothing:antialiased; }
+  nav { background:var(--glass); -webkit-backdrop-filter:blur(10px); backdrop-filter:blur(10px); padding:12px 16px 10px; box-shadow:0 8px 16px -14px rgba(0,0,0,.35); }
+  nav h1 { font-family:var(--serif); font-size:1.4rem; font-weight:700; letter-spacing:-.01em; }
+  #theme { width:36px; height:36px; padding:0; border-radius:999px; display:inline-grid; place-items:center; }
+  .tabs button { border-radius:999px; padding:6px 14px; background:transparent; border-color:transparent; color:var(--muted); font-weight:500; }
+  .tabs button:hover { color:var(--ink); background:var(--card); border-color:var(--line); }
+  .tabs button.active { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:600; }
+  h2 { font-family:var(--serif); font-size:1.5rem; font-weight:700; letter-spacing:-.01em; }
+  h3 { font-family:var(--serif); font-weight:700; }
+  .card { box-shadow:var(--shadow); border-radius:14px; padding:18px; }
+  button { border-radius:10px; transition:background-color .15s, border-color .15s, color .15s, transform .08s, filter .15s; }
+  button:active { transform:scale(.97); }
+  button.primary { box-shadow:0 3px 10px -4px color-mix(in srgb, var(--accent) 70%, transparent); }
+  button.primary:hover { filter:brightness(1.06); border-color:var(--accent); }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  input, select, textarea { border-radius:10px; transition:border-color .15s, box-shadow .15s; }
+  input:focus, select:focus, textarea:focus { box-shadow:0 0 0 3px var(--ring); }
+  .item { padding:14px 2px; }
+  .item-block { border-radius:10px; transition:background-color .15s; }
+  .item-block:hover { background:color-mix(in srgb, var(--soft) 45%, transparent); }
+  .chip { background:var(--soft); }
+  .ptable { box-shadow:var(--shadow); }
+  .prow.today { box-shadow:inset 3px 0 0 var(--accent); }
+  .group { letter-spacing:.08em; }
+  .muted { font-size:.875rem; }
+  .toast { border-radius:999px; padding:9px 16px; box-shadow:0 10px 24px rgba(0,0,0,.25); }
+  @media (max-width:560px) {
+    .wrap { padding:0 12px 24px; }
+    nav { margin:0 -12px 16px; padding:10px 12px 8px; }
+    .card { padding:14px; }
+    h2 { font-size:1.3rem; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav>
+    <div class="navtop">
+      <h1>Mes repas</h1>
+      <button id="theme" title="Changer le thème" aria-label="Passer au thème sombre">☾</button>
+    </div>
+    <div class="tabs" role="navigation" aria-label="Sections">
+      <button data-view="plan">Planificateur</button>
+      <button data-view="recettes">Recettes</button>
+      <button data-view="desserts">Desserts</button>
+      <button data-view="sauces">Sauces / Marinades</button>
+      <button data-view="resume">Résumé</button>
+      <button data-view="reglages">Réglages</button>
+    </div>
+  </nav>
+  <main id="main"></main>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+  const KEY = "planificateur-repas-v2";
+  const THEME_KEY = "planificateur-theme";
+  const DRAFT_PREFIX = "planificateur-brouillon:";
+  const DAYS = ["Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi","Dimanche"];
+  const MEALS = [{ key:"midi", label:"Midi" }, { key:"soir", label:"Soir" }];
+
+  // ---------- unités de mesure ----------
+  // kind : "vol" (converti en ml), "mass" (converti en g), "piece" (compté tel quel), "gout" (sans quantité)
+  const UNIT_GROUPS = [
+    { label:"Mesures", units:[
+      { id:"ct",    label:"c. à thé",   plural:"c. à thé",   kind:"vol", factor:5 },
+      { id:"cs",    label:"c. à soupe", plural:"c. à soupe", kind:"vol", factor:15 },
+      { id:"tasse", label:"tasse",      plural:"tasses",     kind:"vol", factor:250 },
+      { id:"ml",    label:"ml",         plural:"ml",         kind:"vol", factor:1 },
+      { id:"l",     label:"L",          plural:"L",          kind:"vol", factor:1000 }
+    ]},
+    { label:"Poids", units:[
+      { id:"g",  label:"g",  plural:"g",  kind:"mass", factor:1 },
+      { id:"kg", label:"kg", plural:"kg", kind:"mass", factor:1000 }
+    ]},
+    { label:"Quantité", units:[
+      { id:"u",      label:"unité (ex. : 1 oignon vert)", plural:"", kind:"piece" },
+      { id:"gousse", label:"gousse",   plural:"gousses",  kind:"piece" },
+      { id:"tranche",label:"tranche",  plural:"tranches", kind:"piece" },
+      { id:"pincee", label:"pincée",   plural:"pincées",  kind:"piece" },
+      { id:"boite",  label:"boîte",    plural:"boîtes",   kind:"piece" },
+      { id:"paquet", label:"paquet",   plural:"paquets",  kind:"piece" },
+      { id:"sac",    label:"sac",      plural:"sacs",     kind:"piece" },
+      { id:"sachet", label:"sachet",   plural:"sachets",  kind:"piece" },
+      { id:"botte",  label:"botte",    plural:"bottes",   kind:"piece" }
+    ]},
+    { label:"Autre", units:[
+      { id:"gout", label:"au goût", plural:"au goût", kind:"gout" }
+    ]}
+  ];
+  const UNIT_BY_ID = Object.fromEntries(UNIT_GROUPS.flatMap(g => g.units.map(u => [u.id, u])));
+
+  // Anciennes saisies en texte libre -> unité reconnue (clé : libellé, [id, multiplicateur])
+  const LEGACY = {
+    "c. à soupe":["cs",1], "cuillère à soupe":["cs",1], "cuillères à soupe":["cs",1],
+    "c. à thé":["ct",1], "c. à café":["ct",1], "cuillère à thé":["ct",1], "cuillères à thé":["ct",1],
+    "tasse":["tasse",1], "tasses":["tasse",1],
+    "ml":["ml",1], "cl":["ml",10], "dl":["ml",100], "l":["l",1],
+    "g":["g",1], "mg":["g",0.001], "kg":["kg",1],
+    "pincée":["pincee",1], "pincées":["pincee",1],
+    "gousse":["gousse",1], "gousses":["gousse",1],
+    "tranche":["tranche",1], "tranches":["tranche",1],
+    "boîte":["boite",1], "boîtes":["boite",1], "conserve":["boite",1], "conserves":["boite",1],
+    "paquet":["paquet",1], "paquets":["paquet",1],
+    "sac":["sac",1], "sacs":["sac",1],
+    "sachet":["sachet",1], "sachets":["sachet",1],
+    "botte":["botte",1], "bottes":["botte",1]
+  };
+  const LEGACY_KEYS = Object.keys(LEGACY).sort((a, b) => b.length - a.length);
+
+  // ---------- étiquettes : groupes fixes, noms modifiables ----------
+  const LABEL_GROUPS = ["Type de repas", "Régime", "Temps", "Méthode", "Autre"];
+
+  // ---------- types de recette : seuls les « repas » vont dans le planificateur ----------
+  const RECIPE_TYPES = [
+    { id:"repas",  label:"Repas",             title:"Recettes" },
+    { id:"dessert", label:"Dessert",          title:"Desserts" },
+    { id:"sauce",  label:"Sauce / Marinade",  title:"Sauces / Marinades" }
+  ];
+
+  const SEED = {
+    recipes: [
+      { id:"r1", name:"Pâtes à la sauce tomate", portions:4, minutes:25, tags:["rapide","végé"], link:"", instructions:[],
+        ingredients:[{ nom:"Sauce", items:["2 boîtes de tomates concassées","2 gousses d'ail","2 c. à soupe d'huile d'olive"] }, { nom:"Pâtes", items:["400 g spaghetti"] }] },
+      { id:"r2", name:"Poulet rôti aux légumes", portions:4, minutes:60, tags:["four"], link:"", instructions:[],
+        ingredients:["1 poulet entier","4 carottes","3 pommes de terre","1 oignon","2 c. à soupe d'huile d'olive"] },
+      { id:"r3", name:"Soupe aux lentilles", portions:6, minutes:45, tags:["végé","batch"], link:"", instructions:[],
+        ingredients:["1 tasse de lentilles rouges","1 oignon","2 carottes","1 l de bouillon","1 boîte de tomates concassées"] },
+      { id:"r4", name:"Omelette et salade", portions:2, minutes:15, tags:["rapide"], link:"", instructions:[],
+        ingredients:["2 œufs","1 c. à soupe de lait","1 laitue","1 tomate"] }
+    ],
+    labels: [
+      { nom:"rapide", groupe:"Temps" },
+      { nom:"végé", groupe:"Régime" },
+      { nom:"batch", groupe:"Méthode" },
+      { nom:"four", groupe:"Méthode" }
+    ],
+    plans: {},
+    settings: { foyer:2, defaultPortions:4 },
+    choix: {},
+    suggestions: {
+      dejeuner: [{ t:"Yogourt grec, granola et fruits", p:1 }, { t:"Œufs brouillés et pain grillé", p:1 }, { t:"Smoothie banane et épinards", p:1 }],
+      collation: [{ t:"Pomme et beurre d'arachide", p:1 }, { t:"Carottes et houmous", p:2 }, { t:"Noix et fromage", p:1 }]
+    }
+  };
+
+  // ---------- utilitaires de base ----------
+  function uid() { return Math.random().toString(36).slice(2, 9); }
+  function parseQty(s) {
+    s = String(s).replace(",", ".").trim();
+    const mixed = s.match(/^(\d+)\s+(\d+)\/(\d+)$/);
+    if (mixed) return +mixed[1] + mixed[2] / mixed[3];
+    const frac = s.match(/^(\d+)\/(\d+)$/);
+    if (frac) return frac[1] / frac[2];
+    return parseFloat(s);
+  }
+  function parseQtyInput(s) {
+    const t = String(s == null ? "" : s).trim();
+    if (!t) return null;
+    const v = parseQty(t);
+    return isNaN(v) ? null : v;
+  }
+
+  // Lit une ancienne ligne de texte, ex. "2 c. à soupe d'huile"
+  function parseLegacy(line) {
+    const raw = line.trim();
+    let qty = null, rest = raw;
+    const m = raw.match(/^(\d+\s+\d+\/\d+|\d+\/\d+|\d+(?:[.,]\d+)?)\s*(.*)$/);
+    if (m) { qty = parseQty(m[1]); rest = m[2]; }
+    let unitKey = null;
+    const lower = rest.toLowerCase();
+    for (const k of LEGACY_KEYS) {
+      if (lower.startsWith(k + " ") || lower.startsWith(k + "'")) { unitKey = k; rest = rest.slice(k.length); break; }
+    }
+    rest = rest.trim().replace(/^(de |d'|d’)/i, "").trim();
+    return { qty, unitKey, name: rest || raw };
+  }
+
+  // Convertit un ingrédient (ancien texte ou nouvel objet) en { q, u, n }
+  function migrateIng(x) {
+    if (x && typeof x === "object") {
+      const q = x.q == null || x.q === "" || isNaN(Number(x.q)) ? null : Number(x.q);
+      return { q, u: UNIT_BY_ID[x.u] ? x.u : "u", n: String(x.n || "") };
+    }
+    const p = parseLegacy(String(x));
+    if (!p.unitKey) return { q: p.qty, u:"u", n:p.name };
+    const [u, mult] = LEGACY[p.unitKey];
+    return { q: p.qty == null ? null : p.qty * mult, u, n: p.name };
+  }
+
+  // Sections d'ingrédients : [{ nom, items:[{q,u,n}] }] ; accepte l'ancienne liste plate
+  function migrateSections(x) {
+    if (!Array.isArray(x)) return [];
+    if (x.length && x.some(s => s && typeof s === "object" && Array.isArray(s.items))) {
+      return x
+        .filter(s => s && typeof s === "object")
+        .map(s => ({ nom: String(s.nom || ""), items: (Array.isArray(s.items) ? s.items : []).map(migrateIng).filter(i => i.n) }))
+        .filter(s => s.items.length);
+    }
+    const items = x.map(migrateIng).filter(i => i.n);
+    return items.length ? [{ nom:"", items }] : [];
+  }
+
+  // Instructions : [{ nom, etapes:[texte] }] ; accepte l'ancien texte (une étape par ligne)
+  function migrateInstr(x) {
+    if (typeof x === "string") {
+      const etapes = x.split("\n").map(s => s.trim()).filter(Boolean);
+      return etapes.length ? [{ nom:"", etapes }] : [];
+    }
+    if (!Array.isArray(x)) return [];
+    return x
+      .filter(s => s && typeof s === "object")
+      .map(s => ({ nom: String(s.nom || ""), etapes: (Array.isArray(s.etapes) ? s.etapes : []).map(String).filter(t => t.trim()) }))
+      .filter(s => s.etapes.length);
+  }
+
+  function normalize(s) {
+    s = s && typeof s === "object" ? s : {};
+    const sug = s.suggestions && typeof s.suggestions === "object" ? s.suggestions : {};
+    const toSug = x => typeof x === "string"
+      ? { id:uid(), t:x, p:1 }
+      : { id:String((x && x.id) || uid()), t:String((x && x.t) || ""), p:Math.max(1, parseInt(x && x.p) || 1) };
+    const sugList = v => Array.isArray(v) ? v.map(toSug) : [];
+
+    const recipes = Array.isArray(s.recipes) ? s.recipes.map(r => ({
+      id: String(r.id || uid()),
+      name: String(r.name || ""),
+      type: RECIPE_TYPES.some(t => t.id === r.type) ? r.type : "repas",
+      portions: Math.max(1, parseInt(r.portions) || 1),
+      minutes: Math.max(0, parseInt(r.minutes) || 0),
+      faite: r.faite === true || r.faite === 1 || r.faite === "true",
+      tags: Array.isArray(r.tags) ? r.tags.map(String).filter(Boolean) : [],
+      link: typeof r.link === "string" ? r.link : "",
+      instructions: migrateInstr(r.instructions),
+      ingredients: migrateSections(r.ingredients)
+    })) : [];
+
+    // Étiquettes : liste { nom, groupe } ; les étiquettes orphelines des recettes sont ajoutées dans « Autre »
+    const labels = [];
+    const addLabel = (nom, groupe) => {
+      nom = String(nom || "").trim();
+      if (!nom || labels.some(l => l.nom.toLowerCase() === nom.toLowerCase())) return;
+      labels.push({ nom, groupe: LABEL_GROUPS.includes(groupe) ? groupe : "Autre" });
+    };
+    (Array.isArray(s.labels) ? s.labels : []).forEach(l => addLabel(l && l.nom, l && l.groupe));
+    recipes.forEach(r => r.tags.forEach(t => addLabel(t, "Autre")));
+
+    // Suggestions déjà normalisées, pour lier les choix de la semaine par identifiant
+    const suggestions = { dejeuner: sugList(sug.dejeuner), collation: sugList(sug.collation) };
+
+    // Choix de la semaine : { [semaine]: { dejeuner:[id], collation:[id] } } ; anciens textes convertis en identifiants
+    const rawChoix = s.choix && typeof s.choix === "object" ? s.choix : {};
+    const choix = {};
+    Object.keys(rawChoix).forEach(wk => {
+      const src = rawChoix[wk] && typeof rawChoix[wk] === "object" ? rawChoix[wk] : {};
+      const w = {};
+      ["dejeuner", "collation"].forEach(k => {
+        const v = src[k];
+        const arr = Array.isArray(v) ? v : (typeof v === "string" && v ? [v] : []);
+        const ids = arr.map(x => {
+          const str = String(x);
+          const hit = suggestions[k].find(sg => sg.id === str) || suggestions[k].find(sg => sg.t === str);
+          return hit ? hit.id : null;
+        }).filter(Boolean);
+        const uniq = [...new Set(ids)];
+        if (uniq.length) w[k] = uniq;
+      });
+      if (Object.keys(w).length) choix[wk] = w;
+    });
+
+    // Achats cochés de la liste d'épicerie : { [semaine]: { [ingrédient]: true } }
+    const rawAchats = s.achats && typeof s.achats === "object" ? s.achats : {};
+    const achats = {};
+    Object.keys(rawAchats).forEach(wk => {
+      const src = rawAchats[wk] && typeof rawAchats[wk] === "object" ? rawAchats[wk] : {};
+      const done = Object.keys(src).filter(k => src[k] === true);
+      if (done.length) achats[wk] = Object.fromEntries(done.map(k => [k, true]));
+    });
+
+    return {
+      recipes,
+      labels,
+      plans: s.plans && typeof s.plans === "object" ? s.plans : {},
+      settings: Object.assign({ foyer:2, defaultPortions:4 }, s.settings || {}),
+      choix,
+      achats,
+      suggestions
+    };
+  }
+
+  function load() {
+    try {
+      const raw = localStorage.getItem(KEY);
+      return raw ? normalize(JSON.parse(raw)) : normalize(structuredClone(SEED));
+    } catch (e) {
+      return normalize(structuredClone(SEED));
+    }
+  }
+
+  let state = load();
+
+  function save() {
+    try {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      flash("Enregistré");
+    } catch (e) {
+      flash("Sauvegarde impossible dans ce navigateur");
+    }
+  }
+
+  const toastEl = document.getElementById("toast");
+  let toastT;
+  function flash(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastT);
+    toastT = setTimeout(() => toastEl.classList.remove("show"), 1800);
+  }
+
+  // ---------- état d'affichage ----------
+  const main = document.getElementById("main");
+  let view = "plan";
+  let weekOffset = 0;
+  let editingId = null;
+  let formOpen = false;        // formulaire de nouvelle recette affiché
+  let draft = null;            // sections d'ingrédients en cours : [{ nom, rows:[{q,u,n}] }]
+  let formOwner = null;        // draft auquel correspondent instrDraft et formTags
+  let instrDraft = [];         // sections d'instructions en cours : [{ nom, steps:[{t}] }]
+  let formTags = [];           // étiquettes de la recette en cours
+  let secsEl = null;           // conteneur des sections d'ingrédients
+  let instrEl = null;          // conteneur des sections d'instructions
+  let lastQty = null;          // dernier champ Qté utilisé (pour les fractions)
+  let recipeSort = "nom";      // nom | etiquette | portions-asc | portions-desc
+  let recipeQuery = "";
+  let neverMadeOnly = false;   // filtre « Jamais faites »
+  let recipeType = "repas";    // type de la section affichée : repas | dessert | sauce
+  const recipeFilter = new Set();
+  const openIds = new Set();
+  const recipeScale = new Map(); // multiplicateur choisi par recette (non sauvegardé)
+  const SCALE_OPTIONS = [[0.5, "½"], [1, "1"], [2, "2"], [3, "3"]];
+  const doneSteps = new Set(); // étapes cochées pendant la cuisson (non sauvegardées)
+  let formInputs = null;       // champs Nom, Portions, Temps et Lien du formulaire affiché
+
+  // Brouillon : sauvegardé à chaque saisie, pour ne rien perdre en changeant d'onglet
+  function draftKey() { return DRAFT_PREFIX + (editingId || "nouvelle-" + recipeType); }
+  function readDraft() {
+    try { const raw = localStorage.getItem(draftKey()); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  function persistDraft() {
+    if (!draft || !formInputs || !formInputs.nameI.isConnected) return;
+    try {
+      localStorage.setItem(draftKey(), JSON.stringify({
+        meta: { name: formInputs.nameI.value, portions: formInputs.portI.value, minutes: formInputs.timeI.value, link: formInputs.linkI.value, type: formInputs.typeSel.value },
+        tags: formTags, ingredients: draft, instructions: instrDraft
+      }));
+    } catch (e) {}
+  }
+  function clearDraft() {
+    try { localStorage.removeItem(draftKey()); } catch (e) {}
+    formInputs = null;
+  }
+
+  const pad = n => String(n).padStart(2, "0");
+  function keyOf(d) { return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+  function fmt(d) { return d.toLocaleDateString("fr-CA", { day:"numeric", month:"short" }); }
+  function mondayOf(off) {
+    const d = new Date(); d.setHours(0,0,0,0);
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7) + off * 7);
+    return d;
+  }
+  function h(tag, props, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props || {})) {
+      if (k === "class") e.className = v;
+      else if (k === "text") e.textContent = v;
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v);
+    }
+    kids.flat().forEach(c => { if (c != null) e.append(c); });
+    return e;
+  }
+  function sortedRecipes() {
+    return state.recipes.filter(r => r.type === "repas").sort((a, b) => a.name.localeCompare(b.name, "fr"));
+  }
+  function recipeById(id) { return state.recipes.find(r => r.id === id); }
+  function portionsTxt(n) { return n + (n > 1 ? " portions" : " portion"); }
+  function labelsSorted() {
+    return [...state.labels].sort((a, b) =>
+      LABEL_GROUPS.indexOf(a.groupe) - LABEL_GROUPS.indexOf(b.groupe) || a.nom.localeCompare(b.nom, "fr"));
+  }
+
+  // Fractions courantes en cuisine : 0.5 -> 1/2, 1.333 -> 1 1/3
+  const FRACS = [[1/2,"1/2"],[1/3,"1/3"],[2/3,"2/3"],[1/4,"1/4"],[3/4,"3/4"],[1/8,"1/8"],[3/8,"3/8"],[5/8,"5/8"],[7/8,"7/8"],[1/6,"1/6"],[5/6,"5/6"]];
+  function fmtNum(n) {
+    const whole = Math.floor(n + 1e-9);
+    const frac = n - whole;
+    if (frac > 0.99) return String(whole + 1);
+    if (frac < 0.01) return String(whole);
+    const hit = FRACS.find(([v]) => Math.abs(frac - v) < 0.01);
+    if (hit) return whole ? `${whole} ${hit[1]}` : hit[1];
+    return n.toLocaleString("fr-CA", { maximumFractionDigits:2 });
+  }
+
+  // Multiplie la quantité d'un ingrédient (au goût et sans quantité restent tels quels)
+  function scaleIng(ing, f) {
+    return f === 1 || ing.q == null ? ing : Object.assign({}, ing, { q: ing.q * f });
+  }
+
+  function fmtIngredient(ing) {
+    const info = UNIT_BY_ID[ing.u];
+    if (info.kind === "gout") return ing.n + " (au goût)";
+    const qtxt = ing.q == null ? "" : fmtNum(ing.q);
+    if (ing.u === "u") return [qtxt, ing.n].filter(Boolean).join(" ");
+    const unitTxt = ing.q != null && ing.q > 1 ? info.plural : info.label;
+    return [qtxt, unitTxt, ing.n].filter(Boolean).join(" ");
+  }
+
+  // Bouton à deux temps : le premier clic demande une confirmation
+  function confirmButton(text, confirmText, onConfirm, cls, needsConfirm) {
+    const btn = h("button", { class: cls || "", text });
+    let armed = false, timer = null;
+    btn.addEventListener("click", () => {
+      if (needsConfirm && !needsConfirm()) { onConfirm(); return; }
+      if (!armed) {
+        armed = true;
+        btn.textContent = confirmText;
+        btn.classList.add("primary");
+        clearTimeout(timer);
+        timer = setTimeout(() => { armed = false; btn.textContent = text; btn.classList.remove("primary"); }, 4000);
+        return;
+      }
+      armed = false;
+      clearTimeout(timer);
+      onConfirm();
+    });
+    return btn;
+  }
+
+  // Déplace un élément d'un tableau (dir = -1 ou 1)
+  function moveItem(arr, item, dir) {
+    const i = arr.indexOf(item), j = i + dir;
+    if (i < 0 || j < 0 || j >= arr.length) return false;
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+    return true;
+  }
+  function moveBtns(onMove) {
+    return h("span", { class:"mv" },
+      h("button", { class:"mvb", title:"Monter", "aria-label":"Monter", onclick:() => onMove(-1) }, "↑"),
+      h("button", { class:"mvb", title:"Descendre", "aria-label":"Descendre", onclick:() => onMove(1) }, "↓")
+    );
+  }
+
+  function weekBar(rerender) {
+    const mon = mondayOf(weekOffset);
+    const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+    return h("div", { class:"weekbar" },
+      h("button", { onclick:() => { weekOffset--; rerender(); } }, "‹ Précédente"),
+      h("strong", { text: `${fmt(mon)} – ${fmt(sun)}` }),
+      h("button", { onclick:() => { weekOffset++; rerender(); } }, "Suivante ›"),
+      weekOffset !== 0 ? h("button", { onclick:() => { weekOffset = 0; rerender(); } }, "Cette semaine") : null
+    );
+  }
+
+  // ---------- regroupement des ingrédients de la semaine ----------
+  function aggregateIngredients(wk) {
+    const week = state.plans[wk] || {};
+    const map = new Map();
+    Object.values(week).forEach(v => {
+      const r = recipeById(v.r);
+      if (!r) return;
+      const factor = v.p / r.portions;
+      r.ingredients.forEach(sec => sec.items.forEach(ing => {
+        const info = UNIT_BY_ID[ing.u];
+        const nameKey = ing.n.toLowerCase();
+        let key, amount = null;
+        if (info.kind === "gout") {
+          key = "gout|" + nameKey;
+        } else if (info.kind === "vol" || info.kind === "mass") {
+          key = info.kind + "|" + nameKey;
+          if (ing.q != null) amount = ing.q * info.factor * factor;   // ml ou g
+        } else {
+          key = "piece:" + info.id + "|" + nameKey;
+          if (ing.q != null) amount = ing.q * factor;
+        }
+        let row = map.get(key);
+        if (!row) {
+          row = { key, name: ing.n, kind: info.kind, unitId: info.id, amount: 0, hasAmount: false, recipes: new Set() };
+          map.set(key, row);
+        }
+        if (amount != null) { row.amount += amount; row.hasAmount = true; }
+        row.recipes.add(r.name);
+      }));
+    });
+    return [...map.values()]
+      .sort((a, b) => a.name.localeCompare(b.name, "fr"))
+      .map(row => ({ ...row, display: formatRow(row) }));
+  }
+
+  // Affiche le total dans l'unité la plus lisible pour la cuisine
+  function formatRow(row) {
+    if (row.kind === "gout") return { q:"", unit:"au goût" };
+    if (!row.hasAmount) return { q:"—", unit:"" };
+    if (row.kind === "vol") {
+      const T = row.amount;                       // en ml
+      if (T >= 1000) return { q: fmtNum(T / 1000), unit: "L" };
+      if (T >= 240) { const n = T / 250; return { q: fmtNum(n), unit: n > 1 ? "tasses" : "tasse" }; }
+      if (T >= 15) return { q: fmtNum(T / 15), unit: "c. à soupe" };
+      return { q: fmtNum(T / 5), unit: "c. à thé" };
+    }
+    if (row.kind === "mass") {
+      const G = row.amount;                       // en g
+      return G >= 1000 ? { q: fmtNum(G / 1000), unit: "kg" } : { q: fmtNum(G), unit: "g" };
+    }
+    if (row.unitId === "u") return { q: fmtNum(row.amount), unit: "" };
+    const info = UNIT_BY_ID[row.unitId];
+    return { q: fmtNum(row.amount), unit: row.amount > 1 ? info.plural : info.label };
+  }
+
+  function safeUrl(u) {
+    const t = (u || "").trim();
+    if (!t) return "";
+    return /^https?:\/\//i.test(t) ? t : "https://" + t;
+  }
+
+  // ---------- navigation vers une recette ----------
+  function openRecipe(id) {
+    view = "recettes";
+    openIds.add(id);
+    editingId = null;
+    formOpen = false;
+    draft = null;
+    recipeQuery = "";
+    recipeFilter.clear();
+    render();
+    window.scrollTo(0, 0);
+  }
+
+  // ---------- planificateur ----------
+  function setSlot(wk, k, val) {
+    const w = state.plans[wk] || (state.plans[wk] = {});
+    if (val) w[k] = val; else delete w[k];
+    save();
+  }
+
+  function mealCell(wk, week, i, m) {
+    const k = `${i}-${m.key}`;
+    const cur = week[k];
+    const r = cur && recipeById(cur.r);
+
+    const sel = h("select", { "aria-label":DAYS[i] + " " + m.label }, h("option", { value:"", text:"— Rien —" }));
+    sortedRecipes().forEach(x => sel.append(h("option", { value:x.id, text:x.name })));
+    sel.value = r ? r.id : "";
+
+    const port = h("input", { type:"number", min:"1", max:"99", title:"Portions", "aria-label":"Portions, " + DAYS[i] + " " + m.label, class:"pport" });
+    port.value = r ? String(cur.p) : "";
+    port.disabled = !r;
+
+    const metaText = r
+      ? [r.minutes ? r.minutes + " min" : "", r.tags.join(", ")].filter(Boolean).join(" · ")
+      : "";
+    const voir = r
+      ? h("button", { style:"font-size:.75rem; padding:0; border:none; background:none; color:var(--accent); cursor:pointer", onclick:() => openRecipe(r.id) }, "Voir la recette")
+      : null;
+
+    sel.addEventListener("change", () => {
+      if (!sel.value) { setSlot(wk, k, null); render(); return; }
+      const picked = recipeById(sel.value);
+      setSlot(wk, k, { r:picked.id, p:picked.portions });
+      render();
+    });
+
+    port.addEventListener("change", () => {
+      const slot = state.plans[wk] && state.plans[wk][k];
+      if (!slot) return;
+      slot.p = Math.max(1, parseInt(port.value) || 1);
+      port.value = String(slot.p);
+      save();
+    });
+
+    return h("div", { class:"mcell" },
+      h("div", { class:"mlabel", text:m.label }),
+      h("div", { class:"slot-row" }, sel, port),
+      h("div", { class:"meta" }, metaText ? h("span", { text:metaText }) : null, voir)
+    );
+  }
+
+  function renderPlan() {
+    const mon = mondayOf(weekOffset);
+    const wk = keyOf(mon);
+    const week = state.plans[wk] || {};
+    main.append(h("h2", { text:"Planificateur" }));
+    main.append(weekBar(render));
+
+    const table = h("div", { class:"ptable" });
+    table.append(h("div", { class:"prow head" },
+      h("div", { text:"Jour" }), h("div", { text:"Midi" }), h("div", { text:"Soir" })));
+
+    DAYS.forEach((name, i) => {
+      const d = new Date(mon); d.setDate(mon.getDate() + i);
+      const isToday = keyOf(d) === keyOf(new Date());
+      table.append(h("div", { class:"prow" + (isToday ? " today" : "") },
+        h("div", { class:"dayname" },
+          h("strong", { text:name }),
+          h("span", { class:"date", text:fmt(d) })),
+        mealCell(wk, week, i, MEALS[0]),
+        mealCell(wk, week, i, MEALS[1])
+      ));
+    });
+    main.append(table);
+
+    const copyBtn = confirmButton("Copier la semaine précédente", "Confirmer le remplacement", () => {
+      const src = state.plans[keyOf(mondayOf(weekOffset - 1))];
+      if (!src || !Object.keys(src).length) { flash("La semaine précédente est vide"); return; }
+      state.plans[wk] = JSON.parse(JSON.stringify(src));
+      save();
+      render();
+    }, "", () => Object.keys(week).length > 0);
+
+    const clearBtn = confirmButton("Vider la semaine", "Confirmer", () => {
+      delete state.plans[wk];
+      delete state.choix[wk];
+      delete state.achats[wk];
+      save();
+      render();
+    }, "danger");
+
+    main.append(h("div", { class:"row", style:"justify-content:flex-end; margin:14px 0 4px" }, copyBtn, clearBtn));
+  }
+
+  // ---------- recettes ----------
+  function deleteRecipe(id) {
+    state.recipes = state.recipes.filter(r => r.id !== id);
+    Object.values(state.plans).forEach(w => {
+      Object.keys(w).forEach(k => { if (w[k].r === id) delete w[k]; });
+    });
+    openIds.delete(id);
+    if (editingId === id) editingId = null;
+    save();
+    render();
+  }
+
+  // Copie une recette et ouvre la copie dans le formulaire
+  function duplicateRecipe(r) {
+    const copy = {
+      id: uid(),
+      name: r.name + " (copie)",
+      faite: false,
+      portions: r.portions,
+      minutes: r.minutes,
+      type: r.type,
+      tags: [...r.tags],
+      link: r.link,
+      ingredients: JSON.parse(JSON.stringify(r.ingredients)),
+      instructions: JSON.parse(JSON.stringify(r.instructions))
+    };
+    state.recipes.push(copy);
+    save();
+    editingId = copy.id;
+    formOpen = false;
+    draft = null;
+    render();
+  }
+
+  // Insère une fraction dans le dernier champ Qté utilisé
+  function insertFrac(f) {
+    if (!lastQty || !lastQty.isConnected) { flash("Cliquez d'abord dans un champ Qté"); return; }
+    const v = lastQty.value.trim();
+    if (!v) lastQty.value = f;
+    else if (/^\d+$/.test(v)) lastQty.value = v + " " + f;
+    else { flash("Modifiez ce champ directement"); return; }
+    lastQty.dispatchEvent(new Event("input"));
+    lastQty.focus();
+  }
+
+  // Une ligne d'ingrédient : quantité, unité, ingrédient, déplacement, suppression
+  function ingredientRow(row, sec, redraw) {
+    const qty = h("input", { type:"text", placeholder:"ex. 1/3", class:"iq", "aria-label":"Quantité" });
+    qty.value = row.q;
+    qty.addEventListener("focus", () => { lastQty = qty; });
+    const unit = h("select", { class:"iu", "aria-label":"Unité" });
+    UNIT_GROUPS.forEach(g => {
+      const og = h("optgroup", { label:g.label });
+      g.units.forEach(u => og.append(h("option", { value:u.id, text:u.label })));
+      unit.append(og);
+    });
+    unit.value = row.u;
+    qty.disabled = UNIT_BY_ID[row.u].kind === "gout";
+
+    const name = h("input", { type:"text", placeholder:"Ingrédient (ex. : farine)", class:"in", "aria-label":"Ingrédient" });
+    name.value = row.n;
+
+    const mv = moveBtns(dir => { if (moveItem(sec.rows, row, dir)) redraw(); });
+    const rm = h("button", { class:"irm", title:"Retirer cet ingrédient", "aria-label":"Retirer cet ingrédient", text:"✕" });
+    const wrap = h("div", { class:"ing-row" }, qty, unit, name, mv, rm);
+
+    qty.addEventListener("input", () => { row.q = qty.value; });
+    name.addEventListener("input", () => { row.n = name.value; });
+    unit.addEventListener("change", () => {
+      row.u = unit.value;
+      qty.disabled = UNIT_BY_ID[row.u].kind === "gout";
+      if (qty.disabled) { qty.value = ""; row.q = ""; }
+    });
+    rm.addEventListener("click", () => {
+      const i = sec.rows.indexOf(row);
+      if (i > -1) sec.rows.splice(i, 1);
+      redraw();
+    });
+    return wrap;
+  }
+
+  // Une section d'ingrédients (ex. « Sauce ») : nom, ingrédients, déplacer, dupliquer, supprimer
+  function sectionBlock(sec) {
+    const nomI = h("input", { type:"text", placeholder:"Nom de la section (ex. : Sauce, Sauté)", class:"secnom", "aria-label":"Nom de la section" });
+    nomI.value = sec.nom;
+    nomI.addEventListener("input", () => { sec.nom = nomI.value; });
+
+    const rowsBox = h("div", { class:"ing-box" });
+    const drawRows = () => {
+      rowsBox.textContent = "";
+      sec.rows.forEach(row => rowsBox.append(ingredientRow(row, sec, drawRows)));
+    };
+    drawRows();
+
+    const addBtn = h("button", { onclick:() => {
+      sec.rows.push({ q:"", u:"u", n:"" });
+      drawRows();
+    } }, "+ Ajouter un ingrédient");
+
+    const mv = moveBtns(dir => { if (moveItem(draft, sec, dir)) drawSecs(); });
+    const dup = h("button", { title:"Dupliquer cette section", onclick:() => {
+      const i = draft.indexOf(sec);
+      draft.splice(i + 1, 0, { nom: sec.nom ? sec.nom + " (copie)" : "", rows: sec.rows.map(r => ({ ...r })) });
+      drawSecs();
+    } }, "Dupliquer");
+    const rmSec = h("button", { class:"danger", title:"Supprimer cette section", onclick:() => {
+      const i = draft.indexOf(sec);
+      if (i > -1) draft.splice(i, 1);
+      drawSecs();
+    } }, "Supprimer");
+
+    return h("div", { class:"secbox" },
+      h("div", { class:"secbar" }, nomI, mv, dup, rmSec),
+      rowsBox,
+      addBtn
+    );
+  }
+
+  function drawSecs() {
+    if (!secsEl) return;
+    secsEl.textContent = "";
+    draft.forEach(sec => secsEl.append(sectionBlock(sec)));
+  }
+
+  // Une étape d'instructions : texte, déplacer, supprimer
+  function stepRow(st, sec, redraw) {
+    const ta = h("textarea", { rows:"2", placeholder:"Décrivez l'étape", class:"stept", "aria-label":"Étape" });
+    ta.value = st.t;
+    ta.addEventListener("input", () => { st.t = ta.value; });
+    const mv = moveBtns(dir => { if (moveItem(sec.steps, st, dir)) redraw(); });
+    const rm = h("button", { class:"irm", title:"Retirer cette étape", "aria-label":"Retirer cette étape", text:"✕" });
+    rm.addEventListener("click", () => {
+      const i = sec.steps.indexOf(st);
+      if (i > -1) sec.steps.splice(i, 1);
+      redraw();
+    });
+    return h("div", { class:"step-row" }, ta, mv, rm);
+  }
+
+  // Une section d'instructions : nom, étapes, déplacer, dupliquer, supprimer
+  function instrSectionBlock(sec) {
+    const nomI = h("input", { type:"text", placeholder:"Nom de la section (ex. : Sauce, Cuisson)", class:"secnom", "aria-label":"Nom de la section d'instructions" });
+    nomI.value = sec.nom;
+    nomI.addEventListener("input", () => { sec.nom = nomI.value; });
+
+    const stepsBox = h("div", { class:"ing-box" });
+    const drawSteps = () => {
+      stepsBox.textContent = "";
+      sec.steps.forEach(st => stepsBox.append(stepRow(st, sec, drawSteps)));
+    };
+    drawSteps();
+
+    const addStep = h("button", { onclick:() => {
+      sec.steps.push({ t:"" });
+      drawSteps();
+    } }, "+ Ajouter une étape");
+
+    const mv = moveBtns(dir => { if (moveItem(instrDraft, sec, dir)) drawInstr(); });
+    const dup = h("button", { title:"Dupliquer cette section", onclick:() => {
+      const i = instrDraft.indexOf(sec);
+      instrDraft.splice(i + 1, 0, { nom: sec.nom ? sec.nom + " (copie)" : "", steps: sec.steps.map(s => ({ t: s.t })) });
+      drawInstr();
+    } }, "Dupliquer");
+    const rmSec = h("button", { class:"danger", title:"Supprimer cette section", onclick:() => {
+      const i = instrDraft.indexOf(sec);
+      if (i > -1) instrDraft.splice(i, 1);
+      drawInstr();
+    } }, "Supprimer");
+
+    return h("div", { class:"secbox" },
+      h("div", { class:"secbar" }, nomI, mv, dup, rmSec),
+      stepsBox,
+      addStep
+    );
+  }
+
+  function drawInstr() {
+    if (!instrEl) return;
+    instrEl.textContent = "";
+    instrDraft.forEach(sec => instrEl.append(instrSectionBlock(sec)));
+  }
+
+  // Champ d'étiquettes : recherche, création, puis étiquettes choisies sous le champ
+  function tagPicker(tags) {
+    const input = h("input", { type:"search", placeholder:"Rechercher ou créer une étiquette…", "aria-label":"Étiquettes" });
+    const results = h("div", { class:"results" });
+    const chips = h("div", { class:"chips" });
+
+    const drawChips = () => {
+      chips.textContent = "";
+      if (!tags.length) chips.append(h("span", { class:"muted", text:"Aucune étiquette" }));
+      tags.forEach(t => {
+        const x = h("button", { class:"chip-x", title:"Retirer", "aria-label":"Retirer " + t, text:"✕" });
+        x.addEventListener("click", () => {
+          const i = tags.indexOf(t);
+          if (i > -1) tags.splice(i, 1);
+          drawChips();
+          drawResults();
+        });
+        chips.append(h("span", { class:"chip" }, t, x));
+      });
+    };
+
+    const addTag = nom => {
+      if (!tags.includes(nom)) tags.push(nom);
+      input.value = "";
+      drawChips();
+      drawResults();
+      input.focus();
+    };
+
+    const drawResults = () => {
+      results.textContent = "";
+      const q = input.value.trim();
+      if (!q) return;
+      const ql = q.toLowerCase();
+      labelsSorted()
+        .filter(l => !tags.includes(l.nom) && l.nom.toLowerCase().includes(ql))
+        .slice(0, 8)
+        .forEach(l => {
+          const b = h("button", { class:"result", text:`${l.nom} · ${l.groupe}` });
+          b.addEventListener("click", () => addTag(l.nom));
+          results.append(b);
+        });
+      if (!state.labels.some(l => l.nom.toLowerCase() === ql)) {
+        const c = h("button", { class:"result create", text:`+ Créer « ${q} »` });
+        c.addEventListener("click", () => {
+          state.labels.push({ nom:q, groupe:"Autre" });
+          save();
+          addTag(q);
+        });
+        results.append(c);
+      }
+    };
+
+    input.addEventListener("input", drawResults);
+    input.addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const first = results.querySelector("button");
+        if (first) first.click();
+      }
+    });
+
+    drawChips();
+    return h("div", { class:"daypick" }, input, results, chips);
+  }
+
+  // Trie la liste des recettes selon le mode choisi
+  function sortRecipes(list, mode) {
+    const arr = [...list];
+    const byName = (a, b) => a.name.localeCompare(b.name, "fr");
+    if (mode === "etiquette") {
+      return arr.sort((a, b) => {
+        const ta = a.tags[0] ? a.tags[0].toLowerCase() : null;
+        const tb = b.tags[0] ? b.tags[0].toLowerCase() : null;
+        if (ta === null && tb === null) return byName(a, b);
+        if (ta === null) return 1;
+        if (tb === null) return -1;
+        return ta.localeCompare(tb, "fr") || byName(a, b);
+      });
+    }
+    if (mode === "portions-asc") return arr.sort((a, b) => a.portions - b.portions || byName(a, b));
+    if (mode === "portions-desc") return arr.sort((a, b) => b.portions - a.portions || byName(a, b));
+    return arr.sort(byName);
+  }
+
+  // Recherche insensible aux accents et à la casse
+  function fold(s) { return String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+
+  // Remplit la liste des recettes selon la recherche, les étiquettes et le tri
+  function fillRecipeList(box) {
+    box.textContent = "";
+    const typed = state.recipes.filter(r => r.type === recipeType);
+    if (!typed.length) {
+      box.append(h("p", { class:"muted", text:"Aucune recette dans cette section pour l'instant." }));
+      return;
+    }
+    const q = fold(recipeQuery.trim());
+    const filtered = typed.filter(r => {
+      if ([...recipeFilter].some(t => !r.tags.includes(t))) return false;
+      if (neverMadeOnly && r.faite) return false;
+      if (!q) return true;
+      return fold(r.name).includes(q)
+        || r.tags.some(t => fold(t).includes(q))
+        || r.ingredients.some(sec => sec.items.some(i => fold(i.n).includes(q)));
+    });
+    if (!filtered.length) {
+      box.append(h("p", { class:"muted", text:"Aucune recette ne correspond à la recherche." }));
+      return;
+    }
+
+    let lastKey = null;
+    sortRecipes(filtered, recipeSort).forEach(r => {
+      if (recipeSort === "etiquette") {
+        const label = r.tags[0] || "Sans étiquette";
+        const key = label.toLowerCase();
+        if (key !== lastKey) { box.append(h("div", { class:"group", text:label })); lastKey = key; }
+      }
+
+      const open = openIds.has(r.id);
+      const nameBtn = h("button", { class:"linkname", "aria-expanded":String(open), onclick:() => {
+        if (open) openIds.delete(r.id); else openIds.add(r.id);
+        fillRecipeList(box);
+      } }, (open ? "▾ " : "▸ ") + r.name);
+
+      const cuissons = r.faite ? "Déjà faite" : "Jamais faite";
+      const meta = [portionsTxt(r.portions), r.minutes ? r.minutes + " min" : "", cuissons].filter(Boolean).join(" · ");
+      const tagsLine = r.tags.length ? h("div", { class:"chips" }, r.tags.map(t => h("span", { class:"chip", text:t }))) : null;
+      const link = r.link ? h("a", { class:"ext", href:r.link, target:"_blank", rel:"noopener noreferrer" }, "Ouvrir la recette ↗") : null;
+
+      const scale = recipeScale.get(r.id) || 1;
+      const scaleBar = h("div", { class:"scale" },
+        h("span", { class:"muted", text:"Quantités :" }),
+        SCALE_OPTIONS.map(([f, lbl]) => h("button", {
+          class: f === scale ? "primary" : "",
+          "aria-pressed": String(f === scale),
+          "aria-label": "Multiplier les quantités par " + lbl,
+          onclick:() => { recipeScale.set(r.id, f); fillRecipeList(box); }
+        }, "×" + lbl)),
+        scale !== 1 ? h("span", { class:"muted", text:"Soit " + portionsTxt(r.portions * scale) + " (temps et contenants inchangés)" }) : null
+      );
+
+      const detail = open
+        ? h("div", { class:"detail" },
+            scaleBar,
+            r.ingredients.length
+              ? r.ingredients.map(sec => h("div", { class:"secblock" },
+                  sec.nom ? h("div", { class:"secname", text:sec.nom }) : null,
+                  h("ul", { class:"ing" }, sec.items.map(x => h("li", { text:fmtIngredient(scaleIng(x, scale)) })))
+                ))
+              : h("p", { class:"muted", text:"Aucun ingrédient inscrit." }),
+            r.instructions.length
+              ? h("div", { class:"instr" },
+                  h("div", { class:"secname", text:"Instructions" }),
+                  h("p", { class:"muted", style:"margin:2px 0 0; font-size:.8rem", text:"Touchez une étape pour la cocher." }),
+                  r.instructions.map((sec, si) => h("div", { class:"secblock" },
+                    sec.nom ? h("div", { class:"subname", text:sec.nom }) : null,
+                    h("ol", { class:"steps" }, sec.etapes.map((t, ti) => {
+                      const key = `${r.id}|${si}|${ti}`;
+                      const li = h("li", { class:"step" + (doneSteps.has(key) ? " done" : ""), text:t });
+                      li.addEventListener("click", () => {
+                        if (doneSteps.has(key)) doneSteps.delete(key); else doneSteps.add(key);
+                        fillRecipeList(box);
+                      });
+                      return li;
+                    }))
+                  ))
+                )
+              : null
+          )
+        : null;
+
+      const actions = h("div", { class:"item-actions" },
+        h("button", { onclick:() => { editingId = r.id; draft = null; render(); window.scrollTo(0, 0); } }, "Modifier"),
+        h("button", { title:"Créer une copie de cette recette", onclick:() => duplicateRecipe(r) }, "Dupliquer"),
+        h("label", { class:"ck", title:"Cocher si vous avez déjà cuisiné cette recette" },
+          h("input", { type:"checkbox", ...(r.faite ? { checked: "" } : {}), onchange:(e) => { r.faite = e.target.checked; save(); fillRecipeList(box); } }),
+          " Déjà faite"
+        ),
+        confirmButton("Supprimer", "Confirmer", () => deleteRecipe(r.id), "danger")
+      );
+
+      box.append(h("div", { class:"item-block" },
+        h("div", { class:"item" },
+          h("div", {}, nameBtn, h("div", { class:"muted", text:meta }), tagsLine, link),
+          actions
+        ),
+        detail
+      ));
+    });
+  }
+
+  // Relie chaque libellé à son champ (accessibilité)
+  function labeled(text, input) {
+    const id = "f" + uid();
+    input.id = id;
+    return [h("label", { for:id, text }), input];
+  }
+
+  function recipeForm(editing) {
+    const nameI = h("input", { type:"text", placeholder:"Ex. : Pâtes à la sauce tomate" });
+    const portI = h("input", { type:"number", min:"1", max:"99" });
+    const timeI = h("input", { type:"number", min:"0", placeholder:"Optionnel" });
+    const linkI = h("input", { type:"url", placeholder:"https://…" });
+    const typeSel = h("select", {}, ...RECIPE_TYPES.map(t => h("option", { value:t.id, text:t.label })));
+    const saved = readDraft();
+    const meta = saved && saved.meta ? saved.meta : null;
+    typeSel.value = meta && meta.type ? meta.type : (editing ? editing.type : recipeType);
+    portI.value = meta ? String(meta.portions) : String(editing ? editing.portions : state.settings.defaultPortions);
+    if (meta) {
+      nameI.value = meta.name || "";
+      timeI.value = meta.minutes || "";
+      linkI.value = meta.link || "";
+    } else if (editing) {
+      nameI.value = editing.name;
+      timeI.value = editing.minutes ? String(editing.minutes) : "";
+      linkI.value = editing.link;
+    }
+    formInputs = { nameI, portI, timeI, linkI, typeSel };
+
+    // Ingrédients
+    secsEl = h("div", { class:"secs" });
+    drawSecs();
+    const addSec = h("button", { onclick:() => { draft.push({ nom:"", rows:[] }); drawSecs(); } }, "+ Ajouter une section");
+    const fracBar = h("div", { class:"fracbar" },
+      h("span", { class:"muted", text:"Fractions :" }),
+      ["1/4","1/3","1/2","2/3","3/4"].map(f => h("button", { title:"Insérer " + f, onclick:() => insertFrac(f) }, f))
+    );
+    const ingDetails = h("details", { class:"fold", open:"" },
+      h("summary", { text:"Ingrédients" }),
+      h("p", { class:"muted", text:"Groupez par section (ex. : Sauce, Sauté). Cliquez dans un champ Qté, puis utilisez une fraction ci-dessous." }),
+      fracBar,
+      secsEl,
+      addSec
+    );
+
+    // Instructions
+    instrEl = h("div", { class:"secs" });
+    drawInstr();
+    const addInstr = h("button", { onclick:() => { instrDraft.push({ nom:"", steps:[] }); drawInstr(); } }, "+ Ajouter une section d'instructions");
+    const instrDetails = h("details", { class:"fold", open:"" },
+      h("summary", { text:"Instructions" }),
+      h("p", { class:"muted", text:"Groupez les étapes par section. Chaque étape se réordonne avec les flèches." }),
+      instrEl,
+      addInstr
+    );
+
+    const submit = h("button", { class:"primary", text: editing ? "Enregistrer" : "Ajouter la recette" });
+    submit.addEventListener("click", () => {
+      const name = nameI.value.trim();
+      if (!name) { flash("Donnez un nom à la recette"); return; }
+      const bad = draft.flatMap(sec => sec.rows).find(r => r.q.trim() && UNIT_BY_ID[r.u].kind !== "gout" && !isFinite(parseQty(r.q)));
+      if (bad) { flash(`Quantité invalide : « ${bad.q} »`); return; }
+      const ingredients = draft
+        .map(sec => ({
+          nom: sec.nom.trim(),
+          items: sec.rows
+            .map(r => ({ q: UNIT_BY_ID[r.u].kind === "gout" ? null : parseQtyInput(r.q), u: r.u, n: r.n.trim() }))
+            .filter(r => r.n)
+        }))
+        .filter(sec => sec.items.length);
+      const instructions = instrDraft
+        .map(s => ({ nom: s.nom.trim(), etapes: s.steps.map(x => x.t.trim()).filter(Boolean) }))
+        .filter(s => s.etapes.length);
+      const data = {
+        name,
+        portions: Math.max(1, parseInt(portI.value) || 1),
+        minutes: Math.max(0, parseInt(timeI.value) || 0),
+        tags: [...formTags],
+        link: safeUrl(linkI.value),
+        type: typeSel.value,
+        ingredients,
+        instructions
+      };
+      clearDraft();
+      if (editing) Object.assign(editing, data);
+      else state.recipes.push({ id: uid(), faite: false, ...data });
+      editingId = null;
+      formOpen = false;
+      draft = null;
+      save();
+      render();
+    });
+
+    const cancel = h("button", { onclick:() => { clearDraft(); editingId = null; formOpen = false; draft = null; render(); } }, "Annuler");
+
+    const card = h("div", { class:"card" },
+      h("h3", { text: editing ? "Modifier la recette" : "Nouvelle recette" }),
+      h("div", { class:"field" }, labeled("Nom", nameI)),
+      h("div", { class:"field" }, labeled("Type", typeSel)),
+      h("div", { class:"row field" },
+        h("div", {}, labeled("Portions", portI)),
+        h("div", {}, labeled("Temps (min)", timeI))
+      ),
+      h("div", { class:"field" }, h("label", {}, "Étiquettes"), tagPicker(formTags)),
+      h("div", { class:"field" }, labeled("Lien de la recette", linkI)),
+      ingDetails,
+      instrDetails,
+      h("div", { class:"row", style:"justify-content:flex-end" }, cancel, submit)
+    );
+    card.addEventListener("input", persistDraft);
+    card.addEventListener("change", persistDraft);
+    card.addEventListener("click", () => setTimeout(persistDraft, 0));
+    return card;
+  }
+
+  function recipeListSection() {
+    const wrap = h("div");
+    const search = h("input", { type:"search", placeholder:"Rechercher une recette, un ingrédient ou une étiquette…", "aria-label":"Rechercher une recette" });
+    search.value = recipeQuery;
+    const filterBox = h("div", { class:"filters" });
+    const listBox = h("div", { class:"card" });
+
+    const sortSel = h("select", { "aria-label":"Trier les recettes", style:"width:auto; flex:0 0 auto" },
+      h("option", { value:"nom", text:"Nom (A → Z)" }),
+      h("option", { value:"etiquette", text:"Étiquette" }),
+      h("option", { value:"portions-asc", text:"Portions (croissant)" }),
+      h("option", { value:"portions-desc", text:"Portions (décroissant)" })
+    );
+    sortSel.value = recipeSort;
+
+    const drawFilters = () => {
+      filterBox.textContent = "";
+      const never = h("button", { class:"fchip" + (neverMadeOnly ? " on" : ""), "aria-pressed":String(neverMadeOnly), text:"Jamais faites" });
+      never.addEventListener("click", () => { neverMadeOnly = !neverMadeOnly; drawFilters(); fillRecipeList(listBox); });
+      filterBox.append(never);
+      labelsSorted()
+        .filter(l => state.recipes.some(r => r.type === recipeType && r.tags.includes(l.nom)))
+        .forEach(l => {
+          const on = recipeFilter.has(l.nom);
+          const b = h("button", { class:"fchip" + (on ? " on" : ""), "aria-pressed":String(on), text:l.nom });
+          b.addEventListener("click", () => {
+            if (on) recipeFilter.delete(l.nom); else recipeFilter.add(l.nom);
+            drawFilters();
+            fillRecipeList(listBox);
+          });
+          filterBox.append(b);
+        });
+    };
+
+    search.addEventListener("input", () => { recipeQuery = search.value; fillRecipeList(listBox); });
+    sortSel.addEventListener("change", () => { recipeSort = sortSel.value; fillRecipeList(listBox); });
+
+    drawFilters();
+    fillRecipeList(listBox);
+
+    wrap.append(
+      h("div", { class:"row", style:"align-items:center; margin:0 0 10px" }, search),
+      filterBox,
+      h("div", { class:"row", style:"align-items:center; margin:4px 0 10px" },
+        h("span", { class:"muted", style:"flex:0 0 auto", text:"Trier par :" }), sortSel),
+      listBox
+    );
+    return wrap;
+  }
+
+  function renderRecettes(type) {
+    if (recipeType !== type) { recipeFilter.clear(); recipeQuery = ""; neverMadeOnly = false; }
+    recipeType = type;
+    const editing = recipeById(editingId);
+    if (!draft) {
+      const saved = readDraft();
+      if (saved && Array.isArray(saved.ingredients)) {
+        draft = saved.ingredients;
+        formTags = Array.isArray(saved.tags) ? saved.tags : [];
+        instrDraft = Array.isArray(saved.instructions) ? saved.instructions : [];
+        formOwner = draft;
+      } else {
+        draft = editing
+          ? editing.ingredients.map(sec => ({
+              nom: sec.nom,
+              rows: sec.items.map(i => ({ q: i.q == null ? "" : fmtNum(i.q), u: i.u, n: i.n }))
+            }))
+          : [{ nom:"", rows:[] }];
+      }
+    }
+    if (formOwner !== draft) {
+      formOwner = draft;
+      formTags = editing ? [...editing.tags] : [];
+      instrDraft = editing
+        ? editing.instructions.map(s => ({ nom: s.nom, steps: s.etapes.map(t => ({ t })) }))
+        : [];
+    }
+
+    main.append(h("h2", { text: RECIPE_TYPES.find(t => t.id === type).title }));
+    if (editing || formOpen) {
+      main.append(recipeForm(editing));
+    } else {
+      main.append(h("div", { style:"margin-bottom:16px" },
+        h("button", { class:"primary", onclick:() => { formOpen = true; render(); } }, "+ Ajouter une recette")));
+    }
+    main.append(recipeListSection());
+  }
+
+  // ---------- résumé ----------
+  function renderResume() {
+    const mon = mondayOf(weekOffset);
+    const wk = keyOf(mon);
+    const week = state.plans[wk] || {};
+    const stats = {};
+    let filled = 0;
+    Object.values(week).forEach(v => {
+      const r = recipeById(v.r);
+      if (!r) return;
+      filled++;
+      stats[r.id] = stats[r.id] || { r, meals:0, portions:0 };
+      stats[r.id].meals++;
+      stats[r.id].portions += v.p;
+    });
+
+    main.append(h("h2", { text:"Résumé de la semaine" }));
+    main.append(weekBar(render));
+
+    const foyer = state.settings.foyer;
+    const perDay = foyer * MEALS.length;
+    main.append(h("div", { class:"card" },
+      h("div", { text:`${filled} repas planifiés sur ${DAYS.length * MEALS.length}.` }),
+      h("div", { class:"muted", text:`Pour un foyer de ${foyer} personne${foyer > 1 ? "s" : ""}, il faut environ ${perDay} portions par jour.` })
+    ));
+
+    const ing = aggregateIngredients(wk);
+    const ingCard = h("div", { class:"card" },
+      h("h3", { text:"Ingrédients de la semaine" }),
+      h("p", { class:"muted", text:"Quantités ajustées selon les portions planifiées. Les volumes sont convertis en unités de cuisine." })
+    );
+    if (!ing.length) {
+      ingCard.append(h("p", { class:"muted", text:"Aucun ingrédient à afficher. Planifiez des repas dont la recette a des ingrédients." }));
+    } else {
+      const tbody = h("tbody");
+      const bought = state.achats[wk] || {};
+      const doneCount = ing.filter(r => bought[r.key]).length;
+      ingCard.append(h("p", { class:"muted", text:`${doneCount} sur ${ing.length} achetés` }));
+      ing.forEach(row => {
+        const cb = h("input", { type:"checkbox", "aria-label":"Acheté : " + row.name });
+        cb.checked = !!bought[row.key];
+        cb.addEventListener("change", () => {
+          const w = state.achats[wk] || (state.achats[wk] = {});
+          if (cb.checked) w[row.key] = true; else delete w[row.key];
+          if (!Object.keys(w).length) delete state.achats[wk];
+          save();
+          render();
+        });
+        tbody.append(h("tr", { class: cb.checked ? "bought" : "" },
+          h("td", {}, cb),
+          h("td", { text:row.name }),
+          h("td", { class:"num", text: row.display.q }),
+          h("td", { text: row.display.unit || "—" }),
+          h("td", { class:"muted", text:[...row.recipes].join(", ") })
+        ));
+      });
+      ingCard.append(h("div", { class:"tablewrap" },
+        h("table", { class:"itable" },
+          h("thead", {}, h("tr", {},
+            h("th", { text:"Acheté" }), h("th", { text:"Ingrédient" }), h("th", { text:"Quantité" }),
+            h("th", { text:"Unité" }), h("th", { text:"Recettes" })
+          )),
+          tbody
+        )
+      ));
+    }
+    main.append(ingCard);
+
+    const rows = Object.values(stats).sort((a, b) => b.meals - a.meals);
+    const byRecipe = h("div", { class:"card" }, h("h3", { text:"Par recette" }));
+    if (!rows.length) byRecipe.append(h("p", { class:"muted", text:"Aucun repas planifié cette semaine." }));
+    rows.forEach(s => byRecipe.append(h("div", { class:"item" },
+      h("strong", { text:s.r.name }),
+      h("span", { class:"muted", text:`${s.meals} repas · ${portionsTxt(s.portions)} au total` })
+    )));
+    main.append(byRecipe);
+
+    const unused = state.recipes.filter(r => r.type === "repas" && !stats[r.id]);
+    if (unused.length) {
+      main.append(h("div", { class:"card" },
+        h("h3", { text:"Recettes non utilisées cette semaine" }),
+        h("p", { class:"muted", text: unused.map(r => r.name).join(" · ") })
+      ));
+    }
+
+    const days = h("div", { class:"card" }, h("h3", { text:"Jour par jour" }));
+    DAYS.forEach((name, i) => {
+      const d = new Date(mon); d.setDate(mon.getDate() + i);
+      const parts = MEALS.map(m => {
+        const v = week[`${i}-${m.key}`];
+        const r = v && recipeById(v.r);
+        return `${m.label} : ${r ? r.name : "—"}`;
+      });
+      days.append(h("div", { class:"item" },
+        h("strong", { text:`${name} ${fmt(d)}` }),
+        h("span", { class:"muted", text: parts.join("   ·   ") })
+      ));
+    });
+    main.append(days);
+  }
+
+  // ---------- étiquettes (dans Réglages) ----------
+  function labelRow(l) {
+    const nomI = h("input", { type:"text", "aria-label":"Nom de l'étiquette" });
+    nomI.value = l.nom;
+    nomI.addEventListener("change", () => {
+      const nn = nomI.value.trim();
+      if (!nn || nn === l.nom) { nomI.value = l.nom; return; }
+      if (state.labels.some(x => x !== l && x.nom.toLowerCase() === nn.toLowerCase())) {
+        flash("Ce nom existe déjà");
+        nomI.value = l.nom;
+        return;
+      }
+      const old = l.nom;
+      l.nom = nn;
+      state.recipes.forEach(r => { r.tags = r.tags.map(t => t === old ? nn : t); });
+      save();
+      render();
+    });
+
+    const gSel = h("select", { "aria-label":"Groupe de l'étiquette" }, ...LABEL_GROUPS.map(g => h("option", { value:g, text:g })));
+    gSel.value = l.groupe;
+    gSel.addEventListener("change", () => { l.groupe = gSel.value; save(); render(); });
+
+    const del = confirmButton("Supprimer", "Confirmer", () => {
+      state.labels = state.labels.filter(x => x !== l);
+      state.recipes.forEach(r => { r.tags = r.tags.filter(t => t !== l.nom); });
+      save();
+      render();
+    }, "danger");
+
+    return h("div", { class:"lrow" }, nomI, gSel, del);
+  }
+
+  function labelsCard() {
+    const card = h("div", { class:"card" },
+      h("h3", { text:"Étiquettes" }),
+      h("p", { class:"muted", text:"Rangez vos étiquettes par groupe. Renommer une étiquette la change dans toutes les recettes." })
+    );
+    LABEL_GROUPS.forEach(g => {
+      const items = state.labels.filter(l => l.groupe === g).sort((a, b) => a.nom.localeCompare(b.nom, "fr"));
+      if (!items.length) return;
+      card.append(h("div", { class:"group", text:g }));
+      items.forEach(l => card.append(labelRow(l)));
+    });
+
+    const newI = h("input", { type:"text", placeholder:"Nouvelle étiquette", "aria-label":"Nouvelle étiquette" });
+    const newG = h("select", { "aria-label":"Groupe" }, ...LABEL_GROUPS.map(g => h("option", { value:g, text:g })));
+    newG.value = "Autre";
+    const addBtn = h("button", { class:"primary", onclick:() => {
+      const nom = newI.value.trim();
+      if (!nom) { flash("Écrivez un nom d'étiquette"); return; }
+      if (state.labels.some(l => l.nom.toLowerCase() === nom.toLowerCase())) { flash("Cette étiquette existe déjà"); return; }
+      state.labels.push({ nom, groupe: newG.value });
+      save();
+      render();
+    } }, "Ajouter");
+    card.append(h("div", { class:"row", style:"margin-top:12px" }, newI, newG, addBtn));
+    return card;
+  }
+
+  // ---------- réglages ----------
+  function renderReglages() {
+    const foyerI = h("input", { type:"number", min:"1", max:"20" });
+    const defI = h("input", { type:"number", min:"1", max:"50" });
+    foyerI.value = String(state.settings.foyer);
+    defI.value = String(state.settings.defaultPortions);
+    const saveBtn = h("button", { class:"primary", text:"Enregistrer les réglages" });
+    saveBtn.addEventListener("click", () => {
+      state.settings.foyer = Math.max(1, parseInt(foyerI.value) || 1);
+      state.settings.defaultPortions = Math.max(1, parseInt(defI.value) || 1);
+      save();
+    });
+
+    const exportArea = h("textarea", { rows:"6", readonly:"readonly" });
+    exportArea.value = JSON.stringify(state, null, 2);
+    const copyBtn = h("button", { text:"Copier" });
+    copyBtn.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(exportArea.value);
+        flash("Copié");
+      } catch (e) {
+        exportArea.select();
+        flash("Sélectionnez le texte puis Ctrl+C / Cmd+C");
+      }
+    });
+
+    // Import : deux clics ; le premier affiche le nombre de recettes à remplacer
+    const importArea = h("textarea", { rows:"4", placeholder:"Collez ici une sauvegarde copiée plus tôt" });
+    let importArmed = false, importTimer = null;
+    const importBtn = h("button", { text:"Importer" });
+    importBtn.addEventListener("click", () => {
+      let parsed;
+      try {
+        parsed = JSON.parse(importArea.value);
+        if (!parsed || !Array.isArray(parsed.recipes)) throw new Error("format");
+      } catch (e) {
+        flash("Sauvegarde invalide");
+        return;
+      }
+      if (!importArmed) {
+        importArmed = true;
+        importBtn.textContent = `Confirmer : remplacer tout par ${parsed.recipes.length} recette(s)`;
+        importBtn.classList.add("danger");
+        clearTimeout(importTimer);
+        importTimer = setTimeout(() => {
+          importArmed = false;
+          importBtn.textContent = "Importer";
+          importBtn.classList.remove("danger");
+        }, 6000);
+        return;
+      }
+      importArmed = false;
+      clearTimeout(importTimer);
+      state = normalize(parsed);
+      draft = null;
+      save();
+      render();
+    });
+
+    const resetBtn = confirmButton("Tout effacer", "Confirmer : tout effacer", () => {
+      state.recipes = [];
+      state.plans = {};
+      state.choix = {};
+      state.achats = {};
+      openIds.clear();
+      editingId = null;
+      formOpen = false;
+      draft = null;
+      save();
+      render();
+    }, "danger");
+
+    main.append(h("h2", { text:"Réglages" }));
+    main.append(h("div", { class:"card" },
+      h("h3", { text:"Foyer" }),
+      h("div", { class:"row field" },
+        h("div", {}, labeled("Personnes dans le foyer", foyerI)),
+        h("div", {}, labeled("Portions par défaut pour une nouvelle recette", defI))
+      ),
+      h("div", { class:"row", style:"justify-content:flex-end" }, saveBtn)
+    ));
+    main.append(labelsCard());
+    main.append(h("div", { class:"card" },
+      h("h3", { text:"Sauvegarde" }),
+      h("p", { class:"muted", text:"Vos données restent dans ce navigateur. Copiez ce texte pour les garder ou les transférer." }),
+      exportArea,
+      h("div", { class:"row", style:"justify-content:flex-end; margin-top:8px" }, copyBtn),
+      h("div", { class:"field", style:"margin-top:14px" }, labeled("Restaurer une sauvegarde", importArea)),
+      h("div", { class:"row", style:"justify-content:flex-end" }, importBtn)
+    ));
+    main.append(h("div", { class:"card" },
+      h("h3", { text:"Zone dangereuse" }),
+      h("p", { class:"muted", text:"Supprime les recettes et tous les plannings. Les réglages et les étiquettes sont conservés." }),
+      h("div", { class:"row", style:"justify-content:flex-end" }, resetBtn)
+    ));
+  }
+
+  // ---------- routage des vues ----------
+  function render() {
+    document.querySelectorAll("nav button[data-view]").forEach(b =>
+      b.classList.toggle("active", b.dataset.view === view));
+    main.textContent = "";
+    const views = {
+      plan: renderPlan,
+      recettes: () => renderRecettes("repas"),
+      desserts: () => renderRecettes("dessert"),
+      sauces: () => renderRecettes("sauce"),
+      resume: renderResume,
+      reglages: renderReglages
+    };
+    views[view]();
+    main.append(h("p", { class:"foot", text:"Données enregistrées sur cet appareil seulement. Pensez à faire une sauvegarde dans Réglages." }));
+  }
+
+  document.querySelectorAll("nav button[data-view]").forEach(b =>
+    b.addEventListener("click", () => {
+      view = b.dataset.view;
+      editingId = null;
+      formOpen = false;
+      draft = null;
+      render();
+    }));
+
+  // ---------- thème clair / sombre ----------
+  const themeBtn = document.getElementById("theme");
+  function currentTheme() {
+    try {
+      const saved = localStorage.getItem(THEME_KEY);
+      if (saved) return saved;
+    } catch (e) {}
+    return window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  }
+  function syncThemeBtn() {
+    const dark = document.documentElement.dataset.theme === "dark";
+    themeBtn.textContent = dark ? "☀" : "☾";
+    themeBtn.setAttribute("aria-label", dark ? "Passer au thème clair" : "Passer au thème sombre");
+  }
+  themeBtn.addEventListener("click", () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+    syncThemeBtn();
+  });
+  document.documentElement.dataset.theme = currentTheme();
+  syncThemeBtn();
+
+  render();
+</script>
+<script>if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js"); }</script>
+</body>
+</html>
